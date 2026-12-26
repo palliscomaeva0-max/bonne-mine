@@ -8,6 +8,7 @@ const ING = {
   poulet:   ['Filet de poulet', 'V', 110, 23.4, 0, '', 28, 0, [[1000, 9.69, '1 kg environ'], [600, 7.80, '600 g']]],
   hpoulet:  ['Haché de poulet', 'V', 155, 19, 0, '', 28, 0, [[500, 4.85, '500 g']]],
   hboeuf:   ['Haché de bœuf maigre (préparé nature)', 'V', 107, 22, 0, '', 28, 0, [[400, 6.40, '400 g environ']]],
+  pouletr:  ['Filet de poulet en tranches', 'V', 106, 18, 0, '', 10, 0, [[150, 2.45, '150 g']]],
   dinde:    ['Escalope de dinde', 'V', 109, 24.1, 0, '', 28, 0, [[385, 4.81, '385 g environ'], [750, 9.74, '750 g environ']]],
   porc:     ['Filet pur de porc', 'V', 123, 21.2, 0, '', 28, 0, [[515, 6.69, '515 g environ']]],
   jambon:   ['Jambon cuit dégraissé', 'V', 119, 20.3, 0, '', 10, 0, [[225, 3.45, '225 g'], [420, 5.69, '420 g']]],
@@ -53,6 +54,7 @@ const ING = {
   pita:     ['Pains pita', 'P', 245, 8.4, 80, 'pita', 12, 1, [[400, 0.88, '5 pièces']]],
   bun:      ['Pains à burger', 'P', 289, 8.4, 50, 'pain', 12, 1, [[300, 1.29, '300 g']]],
   avoine:   ['Flocons d’avoine fins', 'E', 367, 13.3, 0, '', 180, 1, [[500, 0.48, '500 g']]],
+  granola:  ['Granola à la stevia', 'E', 389, 10, 0, '', 120, 1, [[350, 3.35, '350 g']]],
   riz:      ['Riz basmati', 'E', 352, 7, 0, '', 365, 1, [[1000, 1.84, '1 kg']]],
   penne:    ['Penne complètes', 'E', 353, 11.8, 0, '', 365, 1, [[500, 1.29, '500 g']]],
   spag:     ['Spaghetti complets', 'E', 353, 11.8, 0, '', 365, 1, [[500, 1.02, '500 g']]],
@@ -105,19 +107,26 @@ const R = (id, t, nom, min, tags, ing, pas, b) => {
 };
 
 /* ---- Matins ---- */
-R('m1', 'm', 'Bol de skyr, avoine et framboises', 5, 'sucre', 'skyr 220, avoine 35, framb 80, amande 8', 'Sors les framboises la veille, ou passe-les 1 minute au micro-ondes.|Mélange le skyr et l’avoine.|Ajoute les framboises et les amandes.');
-R('m2', 'm', 'Avoine de la veille, pomme et cannelle', 5, 'sucre bureau', 'avoine 40, skyr 150, lait 100, pomme 73, amande 5', 'La veille, mélange l’avoine, le skyr, le lait et un peu de cannelle dans un bocal.|Au matin, ajoute la pomme râpée et les amandes.');
-R('m3', 'm', 'Porridge à la banane', 8, 'sucre', 'avoine 40, lait 200, skyr 100, banane 50', 'Chauffe l’avoine et le lait 3 à 4 minutes à feu doux, en remuant.|Hors du feu, ajoute le skyr, puis la banane en rondelles.');
-R('m4', 'm', 'Œufs brouillés, pain complet et tomates', 10, 'sale', 'oeuf 110, pain 42, tomc 100, fb 100', 'Bats les œufs avec du sel et du poivre.|Cuis à feu doux en remuant, arrête quand c’est encore crémeux.|Sers avec le pain grillé, les tomates et le fromage blanc aux herbes.');
-R('m5', 'm', 'Tartines au saumon fumé', 5, 'sale crudites', 'pain 84, saumonf 50, fb 80, concombre 60', 'Mélange le fromage blanc, du citron et de l’aneth ou de la ciboulette.|Tartine le pain, pose le saumon et le concombre en fines tranches.');
-R('m6', 'm', 'Yaourt grec, poire et cacahuètes', 5, 'sucre', 'grec 200, skyr 100, poire 140, avoine 20, cacah 5', 'Mélange le yaourt et le skyr, c’est ce qui le rend plus riche en protéines.|Ajoute la poire en dés, l’avoine et les cacahuètes concassées.');
-R('m7', 'm', 'Pancakes à la banane', 15, 'sucre plaisir', 'avoine 40, oeuf 55, banane 50, skyr 120', 'Écrase la banane, mélange avec l’œuf, l’avoine et 1 cuillère de skyr.|Cuis 3 petits pancakes, 2 minutes de chaque côté, dans une poêle qui n’attache pas.|Sers avec le reste du skyr.');
-R('m8', 'm', 'Tartines cottage cheese et concombre', 5, 'sale crudites', 'pain 84, cottage 120, concombre 80', 'Grille le pain.|Étale le cottage cheese, ajoute le concombre, du poivre et un filet de citron.');
+R('m1', 'm', 'Avoine, fruits rouges et yaourt grec', 5, 'sucre', 'avoine 42, grec 150, skyr 140, framb 50', 'Sors les fruits rouges la veille, ou passe-les 1 minute au micro-ondes.|Mélange le yaourt grec et le skyr, c’est ce qui le rend plus nourrissant.|Ajoute l’avoine et les fruits rouges.');
+R('m2', 'm', 'Granola à la stevia et yaourt grec', 3, 'sucre', 'granola 42, grec 150, skyr 140, framb 40', 'Mélange le yaourt grec et le skyr.|Ajoute les fruits rouges, puis le granola au dernier moment, pour qu’il reste croquant.');
+R('m3', 'm', 'Tartines express au poulet en tranches', 3, 'sale bureau', 'pain 84, pouletr 90, tomc 80', 'Grille le pain, tartine un peu de moutarde.|Pose le poulet et les tomates coupées en 2, avec du poivre.');
+R('m4', 'm', 'Œufs brouillés, pain grillé et tomates', 10, 'sale', 'oeuf 110, pain 63, tomc 60, huile 2', 'Bats les œufs avec du sel et du poivre.|Cuis à feu doux en remuant, arrête quand c’est encore crémeux.|Sers avec le pain grillé et les tomates.');
+R('m5', 'm', 'Tartines au saumon fumé', 5, 'sale crudites', 'pain 84, saumonf 65, concombre 80', 'Grille le pain.|Pose le saumon et le concombre en fines tranches, avec du citron et de l’aneth ou de la ciboulette.');
+R('m6', 'm', 'Tartines au poulet, houmous et concombre', 5, 'sale crudites bureau', 'pain 84, poulet 70, houmous 18, concombre 60', 'Prends un reste de poulet, ou cuis-le la veille à la poêle.|Tartine le pain de houmous.|Pose le poulet et le concombre en rondelles, avec un filet de citron.');
+R('m7', 'm', 'Tartines au poulet grillé et avocat', 5, 'sale', 'pain 84, poulet 65, avocat 35', 'Prends un reste de poulet, ou cuis-le la veille à la poêle.|Écrase l’avocat sur le pain grillé, avec du citron et du poivre.|Pose le poulet en fines lamelles.');
+R('m8', 'm', 'Tartines cottage cheese et concombre', 5, 'sale crudites', 'pain 84, cottage 120, concombre 60', 'Grille le pain.|Étale le cottage cheese, ajoute le concombre, du poivre et un filet de citron.');
 R('m9', 'm', 'Wrap du matin, œuf et jambon', 10, 'sale wrap bureau', 'wrap 62, oeuf 55, jambon 50, tomc 50', 'Cuis l’œuf battu en fine omelette.|Pose-la sur le wrap avec le jambon et les tomates, puis roule bien serré.');
-R('m10', 'm', 'Toast à l’avocat et à l’œuf', 10, 'sale', 'pain 42, avocat 70, oeuf 55, fb 100', 'Cuis l’œuf 6 minutes dans l’eau bouillante.|Écrase l’avocat sur le pain grillé, avec du citron et du poivre.|Pose l’œuf dessus et sers le fromage blanc à côté.');
-R('m11', 'm', 'Bol glacé framboise et banane', 5, 'sucre', 'skyr 200, framb 100, banane 100, avoine 25', 'Mixe le skyr, les framboises encore surgelées et la moitié de la banane.|Ajoute l’avoine et le reste de la banane en rondelles.');
-R('m12', 'm', 'Skyr chocolat et beurre de cacahuète', 5, 'sucre chocolat', 'skyr 220, avoine 30, bc 10, choco 8', 'Mélange le skyr, l’avoine et le beurre de cacahuète.|Râpe le chocolat dessus.');
-R('m13', 'm', 'Pain perdu à la cannelle', 12, 'sucre plaisir', 'pain 84, oeuf 55, lait 50, skyr 80', 'Bats l’œuf, le lait et la cannelle, trempe le pain.|Dore 2 minutes de chaque côté dans une poêle qui n’attache pas.|Sers avec le skyr.');
+R('m10', 'm', 'Toast à l’avocat et aux œufs', 10, 'sale', 'pain 42, avocat 35, oeuf 110, tomc 60', 'Cuis les œufs 6 minutes dans l’eau bouillante.|Écrase l’avocat sur le pain grillé, avec du citron et du poivre.|Pose les œufs dessus, croque les tomates à côté.');
+R('m11', 'm', 'Tartines au jambon et cornichons', 3, 'sale bureau', 'pain 84, jambon 70, cornichon 20, tomc 80', 'Tartine le pain de moutarde.|Pose le jambon et les cornichons, croque les tomates à côté.');
+R('m12', 'm', 'Tartines au thon et tomates', 5, 'sale crudites', 'pain 84, thon 80, tomc 60, huile 3', 'Écrase le thon avec l’huile, du citron, du poivre et de la ciboulette.|Tartine le pain grillé et ajoute les tomates en rondelles.');
+R('m13', 'm', 'Omelette au jambon et pain grillé', 10, 'sale', 'oeuf 110, jambon 45, pain 42, champi 60, huile 2', 'Fais dorer les champignons et le jambon en morceaux, 3 minutes.|Verse les œufs battus, laisse cuire à feu doux.|Sers avec le pain grillé.');
+R('m14', 'm', 'Wrap au poulet et carotte', 10, 'sale wrap crudites bureau', 'wrap 62, poulet 80, houmous 18, carotte 50, salade 20', 'Prends un reste de poulet, ou cuis-le la veille à la poêle.|Étale le houmous, ajoute la carotte râpée, la salade et le poulet.|Roule bien serré.');
+R('m15', 'm', 'Pita au poulet et crudités', 5, 'sale crudites bureau', 'pita 80, poulet 75, houmous 18, concombre 60, tomc 40', 'Prends ton poulet déjà cuit, en fines lamelles.|Ouvre le pain pita, étale le houmous.|Garnis avec le poulet, le concombre et les tomates.');
+R('m16', 'm', 'Tartines au poulet, moutarde et tomates', 5, 'sale bureau', 'pain 84, poulet 80, tomc 50, huile 2', 'Prends ton poulet déjà cuit : à la poêle le dimanche, puis le mercredi, il se garde 3 jours au frigo.|Grille le pain, tartine un peu de moutarde.|Pose le poulet en lamelles et les tomates, avec du poivre.');
+R('m17', 'm', 'Tartines à l’œuf dur et cornichons', 5, 'sale bureau', 'pain 63, oeuf 110, cornichon 20, salade 30, huile 2', 'Cuis les œufs 9 minutes, la veille si tu veux.|Tartine le pain de moutarde et d’un filet d’huile.|Ajoute la salade, les œufs en rondelles et les cornichons.');
+R('m18', 'm', 'Pita aux œufs brouillés', 8, 'sale crudites bureau', 'pita 80, oeuf 110, concombre 60', 'Bats les œufs avec du sel et du poivre, cuis-les à feu doux en remuant.|Ouvre le pain pita tiède.|Garnis avec les œufs et le concombre en rondelles.');
+R('m19', 'm', 'Pita au poulet et cornichons', 5, 'sale bureau', 'pita 80, poulet 90, cornichon 20, chou 40, huile 3', 'Prends ton poulet déjà cuit, en fines lamelles.|Ouvre le pain pita, ajoute un peu de moutarde.|Garnis avec le poulet, le chou émincé et les cornichons.');
+R('m20', 'm', 'Wrap aux œufs et à la carotte', 8, 'sale wrap crudites bureau', 'wrap 62, oeuf 110, carotte 40', 'Cuis les œufs battus en fine omelette.|Pose-la sur le wrap avec la carotte râpée et un peu de moutarde, puis roule bien serré.');
 
 /* ---- Collations ---- */
 R('c1', 'c', 'Skyr et 2 mandarines', 2, 'bureau', 'skyr 130, mandarine 120', 'Mets le skyr dans un petit pot fermé si tu l’emportes.');
@@ -202,13 +211,21 @@ R('s41', 's', 'Bol de riz au saumon et avocat', 20, 'asiat saumon crudites', 'sa
 R('s42', 's', 'Steak, purée maison et haricots verts', 25, 'epingle', 'hboeuf 150, pdt 220, lait 50, hvert 150, huile 8', 'Cuis les pommes de terre 20 minutes, écrase avec le lait.|Cuis les haricots 8 minutes.|Forme le steak, saisis-le 3 minutes de chaque côté dans l’huile.');
 
 /* Étiquettes calculées à partir des aliments */
-const DE = { thon: ['thon'], yaourt: ['skyr', 'grec', 'fb'], poulet: ['poulet', 'hpoulet'], boeuf: ['hboeuf'], poisson: ['thon', 'saumon', 'saumonf', 'colin', 'cabillaud'],
+const DE = { thon: ['thon'], yaourt: ['skyr', 'grec', 'fb'], poulet: ['poulet', 'hpoulet', 'pouletr'], boeuf: ['hboeuf'], poisson: ['thon', 'saumon', 'saumonf', 'colin', 'cabillaud'],
   saumon: ['saumon', 'saumonf'], crevettes: ['crevette'], oeufs: ['oeuf'], pates: ['penne', 'spag', 'orzo', 'gnocchi', 'nouille'], riz: ['riz'], pdt: ['pdt'], chocolat: ['choco'],
   fruits: ['framb', 'pomme', 'poire', 'banane', 'mandarine', 'raisin', 'orange'] };
-const VIANDE = ['poulet', 'hpoulet', 'hboeuf', 'dinde', 'porc', 'jambon', 'saumonf', 'thon', 'saumon', 'colin', 'cabillaud', 'crevette'];
+const VIANDE = ['poulet', 'pouletr', 'hpoulet', 'hboeuf', 'dinde', 'porc', 'jambon', 'saumonf', 'thon', 'saumon', 'colin', 'cabillaud', 'crevette'];
+/* Glucides et fibres pour 100 g cru : table Ciqual 2020 (Anses), étiquettes Delhaize pour le granola et le poulet en tranches, laitages déduits de leur étiquette */
+const GF = { hpoulet: [1, 0], pouletr: [.5, 1.9], jambon: [1, 0], skyr: [4, 0], fb: [3, 0], grec: [4, 0], cottage: [2.5, 0], feta: [1, 0], mozza: [1, 0], ricotta: [4, 0], houmous: [7.1, 6], creme: [4, 0], oeuf: [.5, 0],
+  tomc: [3.6, 1.2], oignon: [6.3, 1.7], carotte: [7.6, 2.7], courgette: [1.8, 1.1], poivron: [6, 3.2], concombre: [2.5, .6], champi: [2.5, 1.7], salade: [1.3, 1.2], roquette: [2.1, 1.6], chou: [4.6, 3.5], chicon: [2.8, 1.1], avocat: [.8, 3.6],
+  betterave: [7.1, 2.5], radis: [1.5, 1.4], legsoupe: [4.5, 2.2], pdt: [16.2, 1.8], patate: [18.3, 2.9], butternut: [5.4, 2], pomme: [11, 1.3], poire: [11.4, 2.9], banane: [19.7, 2.7], mandarine: [9.2, 1.7], orange: [8, 2.7], raisin: [16.6, .9],
+  pain: [43.7, 6.2], wrap: [52.1, 3.8], pita: [50, 2.7], bun: [50, 2.5], avoine: [57.9, 10.2], granola: [54, 20], riz: [78, 1], penne: [67.6, 6.1], spag: [67.6, 6.1], orzo: [67.6, 6.1], vermi: [80.5, 1.2], nouille: [71, 3], quinoa: [58.1, 7], couscous: [70, 4],
+  gnocchi: [33, 2.2], lentille: [11.8, 4], corail: [44.9, 15.4], pch: [16, 6], hrouge: [13, 7], tomp: [3, 1.2], coulis: [5, 1.5], coco: [3, 0], pesto: [6.6, 2.5], olive: [0, 6.2], cornichon: [3, 1.5], airelle: [40, 1.5], chap: [70, 4.5], farine: [62, 9],
+  amande: [9.5, 12.5], cacah: [11.3, 8.7], bc: [16, 5], choco: [36, 11], miel: [81, 0], lait: [4.8, 0], brocoli: [1.6, 2.8], choufl: [2.6, 1.8], hvert: [3.5, 3], epinard: [.9, 2.7], pois: [8.8, 6.4], poireau: [3.4, 2.5], framb: [6.4, 6] };
+const LAIT = ['skyr', 'grec', 'fb', 'cottage', 'lait', 'ricotta'];
 const valeurs = i => { let k = 0, p = 0; for (const a in i) { k += ING[a][2] * i[a] / 100; p += ING[a][3] * i[a] / 100; } return [k, p]; };
 const finir = r => {
-  [r.k, r.p] = valeurs(r.i);
+  [r.k, r.p] = valeurs(r.i); r.g = 0; r.f = 0; for (const a in r.i) if (GF[a]) { r.g += GF[a][0] * r.i[a] / 100; r.f += GF[a][1] * r.i[a] / 100; } r.lait = LAIT.some(a => r.i[a] >= 30);
   for (const t in DE) if (DE[t].some(a => (r.i[a] || 0) >= (t === 'yaourt' ? 60 : t === 'oeufs' ? 50 : 5)) && !r.tags.includes(t)) r.tags.push(t);
   if (!VIANDE.some(a => r.i[a])) r.tags.push('vege');
   if (r.min <= 20) r.tags.push('rapide');
@@ -264,3 +281,11 @@ const DUR = [
   ['cuisiner', 'Je n’ai pas envie de cuisiner', ''],
   ['moral', 'Je n’ai pas le moral', 'Aujourd’hui, 1 seule chose suffit : une marche de 10 minutes, une douche chaude, un message à quelqu’un que tu aimes.|Le plan sera encore là demain.|Si cela dure plus de 2 semaines, ton médecin est la bonne personne. Et si tu te sens en détresse, appelle le 107, c’est gratuit, jour et nuit.'],
 ];
+
+/* Journal : [id, nom, kcal d'une portion ordinaire, la portion]. Calories pour 100 g de la table Ciqual 2020, multipliées par une portion courante */
+const ENPLUS = [['frites', 'Frites', 570, '200 g'], ['burger', 'Burger de fast-food', 540, '1 burger de 200 g'], ['pizza', 'Pizza', 815, '1 pizza de 350 g'], ['kebab', 'Kebab', 815, '1 sandwich de 350 g'], ['chips', 'Chips', 220, '40 g'], ['choco', 'Chocolat', 165, '30 g'],
+  ['biscuit', 'Biscuits', 235, '50 g'], ['croissant', 'Viennoiserie', 250, '1 croissant'], ['gateau', 'Gâteau', 330, '1 part'], ['gaufre', 'Gaufre', 420, '1 gaufre'], ['glace', 'Glace', 200, '2 boules'], ['bonbon', 'Bonbons', 190, '50 g'], ['soda', 'Soda', 140, '33 cl'],
+  ['vin', 'Vin', 105, '1 verre'], ['biere', 'Bière', 110, '25 cl'], ['fromage', 'Fromage', 135, '40 g'], ['pain', 'Pain', 225, '2 tranches'], ['pates', 'Pâtes', 380, '1 grande assiette']];
+const RAISONS = [['faim', 'Faim', '« J’avais faim » revient souvent. Ajoute 100 kcal dans Mes portions, ou garde une collation avec des protéines sous la main.'], ['envie', 'Envie', 'Souvent, c’est une envie. Écris-la dans Mes envies : elle aura sa place dans la semaine.'], ['fatigue', 'Fatigue', 'Souvent, c’est la fatigue. Garde un repas tout prêt pour ces soirs-là, et le rituel du coucher.'],
+  ['stress', 'Stress', 'Souvent, c’est le stress. Essaie les 5 minutes de respiration, puis mange si tu en as toujours envie.'], ['sortie', 'Sortie', 'Souvent, c’est une sortie. Note-la dans le calendrier : les courses et les menus s’organisent autour.'], ['temps', 'Pas le temps', 'Souvent, c’est le temps qui manque. Dans Mes envies, choisis « Très peu » pour cuisiner plus vite.'],
+  ['gout', 'Le plat ne me tentait pas', 'Souvent, le plat ne te tentait pas. Change-le à l’avance, 3 autres idées t’attendent sous chaque plat.'], ['stop', 'Je n’arrivais pas à m’arrêter', '']];

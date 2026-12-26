@@ -41,6 +41,7 @@ input, select { font:inherit; color:inherit; border-radius:0; } [hidden] { displ
 .op .txt { flex:1; min-width:0; } .op.fort .n { font-weight:600; } .op.passe .n, .op.passe .chiffre, .op.passe .petit { color:var(--pale); }
 .mom { font-size:13px; color:var(--mute); line-height:1.3; } .fleche { color:var(--bx); font-size:19px; font-weight:300; padding-left:6px; } .droite { display:flex; align-items:baseline; gap:12px; }
 .rond { position:relative; width:23px; height:23px; flex:none; border:1px solid var(--or); border-radius:50%; display:flex; align-items:center; justify-content:center; margin-right:3px; } .rond::after { content:''; position:absolute; inset:-11px; } .rond.ok { background:var(--bx); border-color:var(--bx); }
+.rond.autre { border-color:var(--bx); color:var(--bx); } .pale { color:#857C7E; }
 .x { width:36px; height:36px; font-size:22px; font-weight:300; color:var(--mute); text-align:center; }
 
 .boutons { display:flex; justify-content:center; gap:9px 8px; flex-wrap:wrap; margin-top:16px; padding:0 14px; } .boutons.pile { flex-direction:column; align-items:center; gap:14px; margin-top:26px; } .boutons.pile .boutons { margin-top:0; } .boutons.haut { margin-top:20px; }

@@ -1,6 +1,6 @@
 /* Bonne Mine : dates, données gardées sur le téléphone, calculs, création des semaines, courses. */
 'use strict';
-const VERSION = '1.0';
+const VERSION = '1.1';
 const CLE = 'bonne-mine';
 const URLP = new URLSearchParams(location.search);
 const DEMO = URLP.has('demo');
@@ -22,10 +22,13 @@ const joursMois = s => { const d = dt(s); return new Date(d.getFullYear(), d.get
 
 /* ---------- Données ---------- */
 const NEUF = () => ({ v: 1, pret: false, prenom: '', taille: 0, age: 0, objectif: 0, kcal: 1600, ajust: 0, budget: 450, nb: 2, grand: 1, partage: [1, 1, 1, 1, 1], debut: '2027-01-04',
-  gouts: ['thon', 'yaourt', 'crudites', 'epingle'], jamais: [], ban: {}, aime: {}, libreJ: 5, libreEuro: 12, placardEuro: 5, pesees: [], recomp: {}, periodes: [], plan: {}, fait: {}, coche: {}, deja: {}, prix: {},
-  tickets: [], quest: {}, idees: [], rituels: ['marche', 'ordre', 'dodo'], ritFait: {}, matin: ['', '', ''], matinFait: {}, victoires: [], seances: [], perso: [] });
+  gouts: ['thon', 'yaourt', 'crudites', 'epingle'], jamais: ['banane'], ban: {}, aime: {}, libreJ: 5, libreEuro: 12, placardEuro: 5, pesees: [], recomp: {}, periodes: [], plan: {}, fait: {}, coche: {}, deja: {}, prix: {},
+  tickets: [], quest: {}, idees: [], rituels: ['marche', 'ordre', 'dodo'], ritFait: {}, matin: ['', '', ''], matinFait: {}, victoires: [], seances: [], perso: [], ecarts: [], maj: VERSION });
 let S = NEUF();
-const charger = () => { if (DEMO) return; try { const t = localStorage.getItem(CLE); if (t) S = Object.assign(NEUF(), JSON.parse(t)); } catch (e) { /* données illisibles : on repart à neuf sans rien effacer */ } relierPerso(); };
+/* Passage à une nouvelle version : rien n'est perdu, seuls les menus à venir se refont. Rend vrai si c'est à faire. */
+let aRefaire = false;
+const reprendre = x => { const v = x.maj; S = Object.assign(NEUF(), x); if (!v) { if (!S.jamais.includes('banane')) S.jamais.push('banane'); aRefaire = true; } S.maj = VERSION; relierPerso(); for (const d in S.plan) S.plan[d] = S.plan[d].map((y, i) => y === 'L' || y === 'X' || y === 'R' || REC[y] ? y : { m: 'm3', c: 'c1', n: 'n3', s: 's1' }[TYPE[i]]); };
+const charger = () => { if (DEMO) return; try { const t = localStorage.getItem(CLE); if (t) reprendre(JSON.parse(t)); } catch (e) { /* données illisibles : on repart à neuf sans rien effacer */ } relierPerso(); };
 let cacheC = {};
 const garder = () => { cacheC = {}; if (DEMO) return; try { localStorage.setItem(CLE, JSON.stringify(S)); } catch (e) { /* mémoire pleine */ } };
 const relierPerso = () => { for (const p of S.perso) REC[p.id] = finir({ id: p.id, t: p.t, nom: p.nom, min: p.min || 20, tags: ['moi'], i: p.i, pas: p.pas || [''], b: false }); };
@@ -75,6 +78,7 @@ const repas = (d, s) => {
   return REC[x] ? { r: REC[x] } : null;
 };
 const nomRepas = m => !m ? '' : m.r ? m.r.nom : m.e === 'libre' ? 'Repas libre' : 'Repas dehors';
+const fibresJour = d => { let g = 0, f = 0; for (let s = 0; s < 5; s++) { const m = repas(d, s); if (m && m.r) { g += m.r.g; f += m.r.f; } } return [g * part(), f * part()]; };
 const totalJour = d => { let k = 0, p = 0; for (let s = 0; s < 5; s++) { const m = repas(d, s); if (m && m.r) { k += m.r.k; p += m.r.p; } } return [k * part(), p * part()]; };
 const joursPlan = () => Object.keys(S.plan).sort();
 
@@ -171,29 +175,30 @@ const generer = (lun, graine) => {
   const tire = l => l[Math.floor(rnd() * l.length)]; if (!L.m.length || !L.c.length || !L.n.length || !L.s.length) return;
   const vu = semainesDepuis(lun); const envies = q.envies || []; const force = q.precis ? chercher(q.precis) : null;
   const avant = lun > lundi(S.debut) ? courses(addJ(lun, -7)).stock : {};
-  const cible = (cibleSem(lun) * 0.95 - reserve()) * ok.filter(Boolean).length / 7; const but = kcalJour(), f = part();
+  const cible = (cibleSem(lun) * 0.94 - reserve()) * ok.filter(Boolean).length / 7; const but = kcalJour(), f = part();
   let serre = 3.5, dernier = 0; const co = {}; const coefs = (a, i, s) => co[a + i + s] ??= coef(a, J[i], s);
   /* gènes : 4 matins, 3 dix heures, 3 goûters, 7 midis, 7 soirs */
   const tirage = k => k < 4 ? tire(L.m) : k < 7 ? tire(dix) : k < 10 ? tire(L.c) : k < 17 ? tire(midis(k - 10)) : tire(soirs(k - 17));
   const batir = g => J.map((d, i) => !ok[i] ? null : [g[PM[i]], g[4 + PC[i]], dehors(d, 2) ? 'X' : RESTE[i] && soirOk[i - 1] && lib !== i - 1 && ok[i - 1] && g[17 + i - 1].b ? 'R' : g[10 + i], g[7 + PC[i]], !soirOk[i] ? 'X' : lib === i ? 'L' : g[17 + i]]);
   const note = g => {
-    const P = batir(g); const b = {}, n = {}; let s = 0; const sem = [];
+    const P = batir(g); const b = {}, n = {}; let s = 0, lait = 0; const sem = [];
     P.forEach((j, i) => {
-      if (!j) return; let k = 0, p = 0, manque = 0;
+      if (!j) return; let k = 0, p = 0, fib = 0, manque = 0; if (j[0].lait) lait++;
       j.forEach((r, m) => {
         if (r === 'R') r = P[i - 1][4]; else if (r.id && (m === 2 || m === 4)) sem.push(r);
-        if (!r.id) { manque += m === 4 ? .31 : .28; return; } k += r.k * f; p += r.p * f; n[r.id] = (n[r.id] || 0) + 1;
+        if (!r.id) { manque += m === 4 ? .31 : .28; return; } k += r.k * f; p += r.p * f; fib += r.f * f; n[r.id] = (n[r.id] || 0) + 1;
         for (const a in r.i) b[a] = (b[a] || 0) + r.i[a] * coefs(a, i, m);
       });
-      const vise = but * (1 - manque), e = Math.abs(k - vise) / but; if (e > .035) s += (e - .035) * 170; const pv = 110 * (1 - manque); if (p < pv) s += (pv - p) * .7;
+      const vise = but * (1 - manque), e = Math.abs(k - vise) / but; if (e > .035) s += (e - .035) * 170; const pv = 110 * (1 - manque); if (p < pv) s += (pv - p) * .7; const fv = 27 * (1 - manque); if (fib < fv) s += (fv - fib) * 2.2;
       if (i && P[i - 1] && j[4].id && P[i - 1][4].id && j[4].main === P[i - 1][4].main) s += 5; if (j[2].id && j[4].id && j[2].main === j[4].main) s += 3; if (j[1].id === j[3].id) s += 40;
     });
+    if (lait > 2) s += (lait - 2) * 30; /* 2 matins sucrés au plus, les autres sont salés */
     let c = 0, vrai = 0;
     for (const a in b) {
       const garde = ING[a][6]; const st = avant[a] && avant[a].fin >= lun ? avant[a].g : 0; const g0 = Math.max(0, b[a] - st); if (g0 > b[a] * .03 + .5) vrai += paquets(a, g0).c * ratio(a);
       if (garde >= 90) c += b[a] * auGramme(a); else { const x = paquets(a, g0); c += x.c * ratio(a); if (garde >= 21) c -= .6 * (x.g - g0) * auGramme(a); }
     }
-    dernier = vrai; s += c * .12 + vrai * .06 + Math.max(0, vrai - cible) * serre;
+    dernier = vrai; s += c * .3 + vrai * .1 + Math.max(0, vrai - cible) * serre;
     const ids = sem.map(r => r.id); s += (ids.length - new Set(ids).size) * 40;
     const uniq = new Set(g.slice(0, 4).map(r => r.id)); s += (4 - uniq.size) * 30; const cs = new Set(g.slice(4, 10).map(r => r.id)); s += (6 - cs.size) * 22; for (const id in n) if (n[id] > 2) s += (n[id] - 2) * 9;
     const nb = t => sem.filter(r => r.tags.includes(t)).length;
@@ -223,10 +228,12 @@ const generer = (lun, graine) => {
   serre = 9; const perdu = voulu.filter(f => la(top, f)); const note2 = h => { const P = perdu.length ? batir(h) : []; return note(h) + perdu.filter(f => !P.some(j => j && j.some(r => r.id && f(r)))).length * 200; };
   for (let tour = 0; tour < 3; tour++) {
     let cur = note2(top), g = top.slice(); topS = cur; const N2 = 3600, chaud = tour ? 7 : 3;
-    for (let x = 0; x < N2; x++) { const T = chaud * (1 - x / N2) + .03; const h = g.slice(); const k = Math.floor(rnd() * 24); h[k] = tirage(k); const v = note2(h); if (v < cur || rnd() < Math.exp((cur - v) / T)) { g = h; cur = v; } if (cur < topS) { topS = cur; top = g.slice(); } }
+    for (let x = 0; x < N2; x++) { const T = chaud * (1 - x / N2) + .03; const h = g.slice(); const k = Math.floor(rnd() * 24); h[k] = tirage(k); if (rnd() < .3) { const q = Math.floor(rnd() * 24); h[q] = tirage(q); } const v = note2(h); if (v < cur || rnd() < Math.exp((cur - v) / T)) { g = h; cur = v; } if (cur < topS) { topS = cur; top = g.slice(); } }
     note(top); if (dernier <= cible * 1.02) break; serre = 14;
   }
-  const a = auj(); batir(top).forEach((j, i) => { const d = J[i]; if (d < a && S.plan[d]) return; if (!j) delete S.plan[d]; else S.plan[d] = j.map(r => r.id || r); });
+  const a = auj(); batir(top).forEach((j, i) => { const d = J[i]; if (S.plan[d] && (d < a || (d === a && (S.fait[d] || []).some(Boolean)))) return; if (!j) delete S.plan[d]; else S.plan[d] = j.map(r => r.id || r); });
+  /* Un jour déjà vécu a gardé son souper : le reste du lendemain doit lui correspondre */
+  J.forEach(d => { const j = S.plan[d], h = S.plan[addJ(d, -1)]; if (j && d >= a && j[2] === 'R' && !(h && REC[h[4]] && REC[h[4]].b)) j[2] = remplir(d, 2); });
   garder();
 };
 /* Toujours au moins 4 semaines d'avance */
@@ -263,3 +270,20 @@ const ajuster = lun => {
   garder();
 };
 const ajusterEntre = (du, au) => { let l = lundi(du); const fin = lundi(au); let n = 0; while (l <= fin && n++ < 60) { ajuster(l); l = addJ(l, 7); } };
+
+/* ---------- Journal : ce qui a été mangé en dehors du plan ---------- */
+/* Un écart : { id, d, s (0 à 4, ou 5 = entre 2 repas), m ('place', 'plus' ou 'saute'), t, k, r, q } */
+const ecartsDu = d => S.ecarts.filter(e => e.d === d);
+const remplace = (d, s) => S.ecarts.find(e => e.d === d && e.s === s && e.m !== 'plus');
+const kcalPrevu = (d, s) => { const m = repas(d, s); return m && m.r ? m.r.k * part() : 0; };
+/* Un repas libre ou un repas dehors qu'on raconte fait partie du plan */
+const dansLePlan = e => { const m = e.m === 'place' && repas(e.d, e.s); return !!(m && !m.r); };
+/* Bilan entre 2 dates : repas suivis, remplacés, sautés, pas notés ; calories en plus ou en moins du plan */
+const bilanJournal = (du, au) => {
+  const b = { prevus: 0, suivis: 0, place: 0, saute: 0, rien: 0, plus: 0, diff: 0, rate: [0, 0, 0, 0, 0], jours: new Set(), ec: S.ecarts.filter(e => e.d >= du && e.d <= au) }; const a = auj();
+  joursPlan().filter(d => d >= du && d <= au && d <= a).forEach(d => { for (let s = 0; s < 5; s++) { const e = remplace(d, s), f = (S.fait[d] || [])[s]; if (d === a && !e && !f) continue; b.prevus++; if (e ? dansLePlan(e) : f) b.suivis++; else { b[e ? e.m : 'rien']++; b.rate[s]++; } if (e || f) b.jours.add(d); } });
+  b.ec.forEach(e => { b.jours.add(e.d); if (dansLePlan(e)) return; if (e.m === 'plus') b.plus++; b.diff += (e.m === 'saute' ? 0 : e.k || 0) - (e.m === 'plus' ? 0 : kcalPrevu(e.d, e.s)); });
+  return b;
+};
+/* Ce qui revient le plus souvent dans une liste, si cela revient vraiment (3 fois au moins, et au moins 1 fois sur 3) */
+const revient = l => { const n = {}; l.filter(x => x !== undefined && x !== '').forEach(x => n[x] = (n[x] || 0) + 1); const t = Object.entries(n).sort((x, y) => y[1] - x[1])[0]; return t && t[1] >= 3 && t[1] * 3 >= l.length ? t : null; };
