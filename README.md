@@ -1,2 +1,0 @@
-# bonne-mine
-Bonne Mine
