@@ -1,6 +1,6 @@
 /* Bonne Mine : dates, données gardées sur le téléphone, calculs, création des semaines, courses. */
 'use strict';
-const VERSION = '1.1';
+const VERSION = '1.2';
 const CLE = 'bonne-mine';
 const URLP = new URLSearchParams(location.search);
 const DEMO = URLP.has('demo');
@@ -23,11 +23,11 @@ const joursMois = s => { const d = dt(s); return new Date(d.getFullYear(), d.get
 /* ---------- Données ---------- */
 const NEUF = () => ({ v: 1, pret: false, prenom: '', taille: 0, age: 0, objectif: 0, kcal: 1600, ajust: 0, budget: 450, nb: 2, grand: 1, partage: [1, 1, 1, 1, 1], debut: '2027-01-04',
   gouts: ['thon', 'yaourt', 'crudites', 'epingle'], jamais: ['banane'], ban: {}, aime: {}, libreJ: 5, libreEuro: 12, placardEuro: 5, pesees: [], recomp: {}, periodes: [], plan: {}, fait: {}, coche: {}, deja: {}, prix: {},
-  tickets: [], quest: {}, idees: [], rituels: ['marche', 'ordre', 'dodo'], ritFait: {}, matin: ['', '', ''], matinFait: {}, victoires: [], seances: [], perso: [], ecarts: [], maj: VERSION });
+  tickets: [], quest: {}, idees: [], rituels: ['marche', 'ordre', 'dodo'], ritFait: {}, matin: ['', '', ''], matinFait: {}, victoires: [], seances: [], perso: [], ecarts: [], leger: {}, maj: VERSION });
 let S = NEUF();
 /* Passage à une nouvelle version : rien n'est perdu, seuls les menus à venir se refont. Rend vrai si c'est à faire. */
 let aRefaire = false;
-const reprendre = x => { const v = x.maj; S = Object.assign(NEUF(), x); if (!v) { if (!S.jamais.includes('banane')) S.jamais.push('banane'); aRefaire = true; } S.maj = VERSION; relierPerso(); for (const d in S.plan) S.plan[d] = S.plan[d].map((y, i) => y === 'L' || y === 'X' || y === 'R' || REC[y] ? y : { m: 'm3', c: 'c1', n: 'n3', s: 's1' }[TYPE[i]]); };
+const reprendre = x => { const v = x.maj; S = Object.assign(NEUF(), x); if (!v) { if (!S.jamais.includes('banane')) S.jamais.push('banane'); aRefaire = true; } S.maj = VERSION; S.ecarts.forEach(versListe); relierPerso(); for (const d in S.plan) S.plan[d] = S.plan[d].map((y, i) => y === 'L' || y === 'X' || y === 'R' || REC[y] ? y : { m: 'm3', c: 'c1', n: 'n3', s: 's1' }[TYPE[i]]); };
 const charger = () => { if (DEMO) return; try { const t = localStorage.getItem(CLE); if (t) reprendre(JSON.parse(t)); } catch (e) { /* données illisibles : on repart à neuf sans rien effacer */ } relierPerso(); };
 let cacheC = {};
 const garder = () => { cacheC = {}; if (DEMO) return; try { localStorage.setItem(CLE, JSON.stringify(S)); } catch (e) { /* mémoire pleine */ } };
@@ -78,8 +78,26 @@ const repas = (d, s) => {
   return REC[x] ? { r: REC[x] } : null;
 };
 const nomRepas = m => !m ? '' : m.r ? m.r.nom : m.e === 'libre' ? 'Repas libre' : 'Repas dehors';
-const fibresJour = d => { let g = 0, f = 0; for (let s = 0; s < 5; s++) { const m = repas(d, s); if (m && m.r) { g += m.r.g; f += m.r.f; } } return [g * part(), f * part()]; };
-const totalJour = d => { let k = 0, p = 0; for (let s = 0; s < 5; s++) { const m = repas(d, s); if (m && m.r) { k += m.r.k; p += m.r.p; } } return [k * part(), p * part()]; };
+/* Un jour allégé après un écart. S.leger[d] = { k: calories à retirer, e: l'écart }. Seuls ses féculents baissent (35 % au plus, ou ½ tranche de pain) :
+   protéines, légumes et courses ne bougent pas. Rend { k: vraiment retiré, x: { repas: { aliment: part gardée } } } */
+const coupe = (d, but) => {
+  const f = part(), vrac = [], pain = [], x = {}; let N = 0, reste = but;
+  for (let s = 0; s < 5; s++) { const m = repas(d, s); if (!m || !m.r) continue; for (const a in m.r.i) { if (!ING[a][7]) continue; const g = m.r.i[a] * f, k = g * ING[a][2] / 100; if (!ING[a][4]) { N += k; vrac.push([s, a, k]); } else if (a === 'pain' && g >= 80) pain.push([s, a, g]); } }
+  const r = N ? Math.min(.35, but / N) : 0; vrac.forEach(([s, a, k]) => { (x[s] ??= {})[a] = 1 - r; reste -= k * r; });
+  pain.forEach(([s, a, g]) => { if (reste < 50) return; (x[s] ??= {})[a] = 1 - 21 / g; reste -= 21 * ING[a][2] / 100; });
+  return { k: but - reste, x };
+};
+const legerDe = d => { const l = S.leger[d]; return l && S.plan[d] ? coupe(d, l.k) : null; };
+const garde = (d, s, a) => { const c = d && legerDe(d); return c && c.x[s] && c.x[s][a] !== undefined ? c.x[s][a] : 1; };
+/* Ce qu'il y a dans son assiette à elle ce jour-là */
+const assiette = (d, s) => {
+  const m = repas(d, s); if (!m || !m.r) return null; const f = part(), c = legerDe(d), v = { k: m.r.k * f, p: m.r.p * f, g: m.r.g * f, f: m.r.f * f };
+  if (c && c.x[s]) for (const a in c.x[s]) { const g = m.r.i[a] * f * (1 - c.x[s][a]) / 100; v.k -= ING[a][2] * g; v.p -= ING[a][3] * g; if (GF[a]) { v.g -= GF[a][0] * g; v.f -= GF[a][1] * g; } }
+  return v;
+};
+const somme = (d, ...q) => { const t = q.map(() => 0); for (let s = 0; s < 5; s++) { const v = assiette(d, s); if (v) q.forEach((x, i) => t[i] += v[x]); } return t; };
+const fibresJour = d => somme(d, 'g', 'f');
+const totalJour = d => somme(d, 'k', 'p');
 const joursPlan = () => Object.keys(S.plan).sort();
 
 /* ---------- Prix et paquets ---------- */
@@ -190,7 +208,7 @@ const generer = (lun, graine) => {
         for (const a in r.i) b[a] = (b[a] || 0) + r.i[a] * coefs(a, i, m);
       });
       const vise = but * (1 - manque), e = Math.abs(k - vise) / but; if (e > .035) s += (e - .035) * 170; const pv = 110 * (1 - manque); if (p < pv) s += (pv - p) * .7; const fv = 27 * (1 - manque); if (fib < fv) s += (fv - fib) * 2.2;
-      if (i && P[i - 1] && j[4].id && P[i - 1][4].id && j[4].main === P[i - 1][4].main) s += 5; if (j[2].id && j[4].id && j[2].main === j[4].main) s += 3; if (j[1].id === j[3].id) s += 40;
+      if (i && P[i - 1] && j[4].id && P[i - 1][4].id && j[4].main === P[i - 1][4].main) s += j[4].id === P[i - 1][4].id ? 150 : 5; if (j[2].id && j[4].id && j[2].main === j[4].main) s += 3; if (j[1].id === j[3].id) s += 40;
     });
     if (lait > 2) s += (lait - 2) * 30; /* 2 matins sucrés au plus, les autres sont salés */
     let c = 0, vrai = 0;
@@ -272,10 +290,81 @@ const ajuster = lun => {
 const ajusterEntre = (du, au) => { let l = lundi(du); const fin = lundi(au); let n = 0; while (l <= fin && n++ < 60) { ajuster(l); l = addJ(l, 7); } };
 
 /* ---------- Journal : ce qui a été mangé en dehors du plan ---------- */
-/* Un écart : { id, d, s (0 à 4, ou 5 = entre 2 repas), m ('place', 'plus' ou 'saute'), t, k, r, q } */
+/* Un écart : { id, d, s (0 à 4, ou 5 = entre 2 repas), m ('place', 'plus' ou 'saute'), a (ce qui a été mangé), t, k, c, r }
+   a : [{ i: aliment, g: grammes }], i valant un id d'ENPLUS, « i: » + un aliment des recettes, « r: » + une recette, ou « x » pour ce qu'elle écrit elle-même : { n: nom, k: kcal pour 100 g, u: 1 si 100 = 1 part } */
+const aliment = x => {
+  if (x.i === 'x') return { n: x.n, k: x.k, g: x.u ? 100 : x.q || 100, w: x.u ? '1 part' : '', u: x.u };
+  if (x.i.startsWith('r:')) { const r = REC[x.i.slice(2)]; return { n: r ? r.nom : 'Plat retiré', k: r ? r.k * part() : 0, g: 100, w: '1 part', u: 1 }; }
+  if (x.i.startsWith('i:')) { const a = x.i.slice(2), I = ING[a]; return { n: I[0].replace(' (préparé nature)', '') + (CRUS.includes(a) ? ', poids cru' : ''), k: I[2], g: I[4] || 100, w: I[4] ? '1 ' + I[5] : '100 g' }; }
+  const y = ENPLUS.find(z => z[0] === x.i); return y ? { n: y[1], k: y[2], g: y[3], w: y[4], b: y[5] === 'boire' && y[0] !== 'sucremorceau' } : { n: 'Autre chose', k: 0, g: 100, w: '' };
+};
+const kcalDe = x => aliment(x).k * x.g / 100;
+const kcalEcart = e => e.m === 'saute' ? 0 : Math.round(e.a.reduce((t, x) => t + kcalDe(x), 0) / 10) * 10;
+const texteEcart = e => e.a.map((x, i) => { const n = aliment(x).n; return i ? n.charAt(0).toLowerCase() + n.slice(1) : Maj(n); }).join(', ');
+const cleDe = x => x.i === 'x' ? 'x:' + x.n : x.i, nomCle = c => c.startsWith('x:') ? c.slice(2) : aliment({ i: c, g: 0 }).n;
+/* Les écarts notés avec la version 1.1 (portion peu, normal, beaucoup) deviennent une liste avec des grammes ; leurs calories ne changent pas */
+const versListe = e => {
+  if (e.a) return; const f = [.5, 1, 1.6][e.q ?? 1]; e.a = [];
+  if (e.m !== 'saute') { if (e.kx) e.a = [{ i: 'x', n: e.t || 'Mon repas', k: e.kx, g: 100, u: 1 }]; else { e.a = (e.c || []).map(i => ({ i, g: Math.round(aliment({ i }).g * f / 5) * 5 })); if (e.l) e.a.push({ i: 'x', n: Maj(e.l), k: (e.c || []).length ? 0 : 300 * f, g: 100, u: 1 }); } }
+  e.c ??= []; delete e.q; delete e.l; delete e.kx;
+};
+/* Recherche d'un aliment : la liste du journal, ce qu'elle a déjà écrit, les aliments et les plats de l'appli */
+const miens = () => { const v = new Map(); [...S.ecarts].reverse().forEach(e => e.a.forEach(x => { if (x.i === 'x' && x.k && !v.has(x.n)) v.set(x.n, { ...x }); })); return [...v.values()]; };
+const chercherAliment = t => {
+  const m = sansAccent(t).split(/[^a-z0-9]+/).filter(Boolean); if (!m.length) return [];
+  const L = [...miens().map(x => [x, x.n, 0]), ...ENPLUS.map(y => [{ i: y[0], g: y[3] }, y[1] + ' ' + (y[6] || ''), 1]), ...Object.keys(ING).map(a => [{ i: 'i:' + a, g: ING[a][4] || 100 }, ING[a][0], 2]), ...Object.values(REC).map(r => [{ i: 'r:' + r.id, g: 100 }, r.nom, 3])];
+  return L.map(([x, n, r]) => { const mots = sansAccent(n).split(/[^a-z0-9]+/); return m.every(w => mots.some(z => z.startsWith(w) || z.startsWith(w.replace(/s$/, '')))) ? [x, r + (mots[0].startsWith(m[0].replace(/s$/, '')) ? 0 : .5)] : null; }).filter(Boolean).sort((x, y) => x[1] - y[1]).slice(0, 14).map(x => x[0]);
+};
+/* Ce qu'elle note le plus souvent */
+const habitudes = () => { const n = {}, v = {}; S.ecarts.forEach(e => e.a.forEach(x => { const c = cleDe(x); n[c] = (n[c] || 0) + 1; v[c] = { ...x }; })); return Object.keys(n).sort((x, y) => n[y] - n[x]).slice(0, 14).map(c => v[c]); };
+
 const ecartsDu = d => S.ecarts.filter(e => e.d === d);
 const remplace = (d, s) => S.ecarts.find(e => e.d === d && e.s === s && e.m !== 'plus');
-const kcalPrevu = (d, s) => { const m = repas(d, s); return m && m.r ? m.r.k * part() : 0; };
+/* Calories prévues d'un repas ; un repas libre ou dehors compte pour sa part habituelle de la journée */
+const HORS = [.22, .09, .28, .09, .31];
+const kcalPrevu = (d, s) => { const m = repas(d, s); if (!m) return 0; const v = assiette(d, s); return v ? v.k : kcalJour() * HORS[s]; };
+const prevuJour = d => S.plan[d] ? [0, 1, 2, 3, 4].reduce((t, s) => t + kcalPrevu(d, s), 0) : kcalJour();
+/* La journée : ce qui était prévu (p) et ce qui a été mangé (k). Un repas pas noté compte comme prévu. note = quelque chose a été noté ; sans = pas de menu ce jour-là */
+const jourKcal = d => {
+  const E = ecartsDu(d), plus = E.filter(e => e.m === 'plus').reduce((t, e) => t + (e.k || 0), 0), f = S.fait[d] || []; if (!S.plan[d]) return { p: kcalJour(), k: E.reduce((t, e) => t + (e.k || 0), 0), note: !!E.length, sans: true, rien: 0 };
+  let k = plus, rien = 0; for (let s = 0; s < 5; s++) { const e = remplace(d, s); k += e ? (e.m === 'saute' ? 0 : e.k || 0) : kcalPrevu(d, s); if (!e && !f[s]) rien++; }
+  return { p: prevuJour(d), k, note: !!E.length || f.some(Boolean), sans: false, rien };
+};
+
+/* ---------- S'adapter après un écart ---------- */
+/* Échange le repas libre du soir f avec le souper du soir d : le plat prévu passe au soir f, rien n'est perdu dans les courses */
+const echangerLibre = (d, f) => {
+  const id = S.plan[d][4], dem = addJ(d, 1), lun = lundi(d); S.plan[d][4] = 'L'; S.plan[f][4] = id; (S.libres ??= {})[lun] = ecart(lun, d);
+  if (S.plan[dem] && S.plan[dem][2] === 'R') S.plan[dem][2] = dem === f ? remplir(dem, 2) : id;
+};
+const surplus = e => (e.m === 'saute' ? 0 : e.k || 0) - (e.m === 'plus' ? 0 : kcalPrevu(e.d, e.s));
+const retirerLeger = id => { const a = auj(); for (const d in S.leger) if (d > a && S.leger[d].e === id) delete S.leger[d]; };
+const tropDur = e => e.r === 'stop' || S.ecarts.filter(x => x.r === 'stop' && x.d > addJ(auj(), -28)).length >= 3;
+/* Ce que l'appli propose pour la suite : { sur, l: [{ t: 'libre' | 'leger' | 'reste' | 'plus', … }] }. Jamais sous 1 400 kcal, jamais plus de 100 kcal par jour, 5 jours au plus, jamais de repas sauté */
+const adaptations = e => {
+  const a = auj(), o = { sur: surplus(e), l: [] }; if (dansLePlan(e) || e.d > a || e.d < addJ(a, -3) || !S.plan[e.d]) return o;
+  const id = S.plan[e.d][4], dem = addJ(e.d, 1), dur = tropDur(e), libre = d => S.plan[d] && S.plan[d][4] === 'L' && !(S.fait[d] || [])[4] && !remplace(d, 4);
+  if (!dur && o.sur >= 150) {
+    if (e.m === 'place' && e.s === 4 && REC[id]) { const f = [...Array(7)].map((_, i) => addJ(lundi(e.d), i)).find(d => d > e.d && d >= a && libre(d)); if (f) o.l.push({ t: 'libre', f, id }); }
+    const souvent = S.ecarts.filter(x => x.d > addJ(a, -14) && x.d <= a && !dansLePlan(x) && surplus(x) >= 150).length >= 4;
+    if (souvent) { if (S.ajust < 200) o.l.push({ t: 'plus' }); } else {
+      const pris = d => S.leger[d] && S.leger[d].e !== e.id, deja = [...Array(7)].filter((_, i) => pris(addJ(a, i + 1))).length; let reste = Math.min(500, o.sur); const J = [];
+      for (let i = 1; i <= 7 && J.length + deja < 5 && reste >= 40; i++) { const d = addJ(a, i); if (!S.plan[d] || pris(d) || S.plan[d][4] === 'L') continue; const c = coupe(d, Math.min(100, prevuJour(d) - 1400, Math.max(60, reste))); if (c.k < 40) continue; J.push({ d, k: Math.round(c.k) }); reste -= c.k; }
+      if (J.length) o.l.push({ t: 'leger', J, tout: o.sur <= 540 && reste < 60 });
+    }
+  }
+  if (e.s === 4 && e.m !== 'plus' && REC[id] && S.plan[dem] && S.plan[dem][2] === 'R' && dem >= a && !(S.fait[dem] || [])[2] && !remplace(dem, 2)) o.l.push({ t: 'reste', dem, id });
+  return o;
+};
+const adapter = (e, choix, l) => {
+  const v = t => choix.includes(t) && l.find(x => x.t === t); let x;
+  if (x = v('libre')) { echangerLibre(e.d, x.f); S.fait[e.d] && (S.fait[e.d][4] = 0); } else if (x = v('leger')) x.J.forEach(j => S.leger[j.d] = { k: j.k, e: e.id });
+  if ((x = v('reste')) && S.plan[x.dem][2] === 'R') S.plan[x.dem][2] = x.id;
+  if (v('plus')) S.ajust += 100;
+  garder();
+};
+/* Son repas libre passe au soir où elle flanche le plus souvent, pour toutes les semaines à venir */
+const jourLibre = i => { S.libreJ = i; const a = auj(); [...new Set(joursPlan().filter(d => d > a).map(lundi))].forEach(l => { const d = addJ(l, i), f = [...Array(7)].map((_, k) => addJ(l, k)).find(x => S.plan[x] && S.plan[x][4] === 'L'); if (f && f > a && d > a && f !== d && S.plan[d] && REC[S.plan[d][4]]) { const dem = addJ(f, 1), id = S.plan[d][4]; echangerLibre(d, f); if (S.plan[dem] && S.plan[dem][2] === 'R' && !(REC[id] && REC[id].b)) S.plan[dem][2] = remplir(dem, 2); } }); garder(); };
 /* Un repas libre ou un repas dehors qu'on raconte fait partie du plan */
 const dansLePlan = e => { const m = e.m === 'place' && repas(e.d, e.s); return !!(m && !m.r); };
 /* Bilan entre 2 dates : repas suivis, remplacés, sautés, pas notés ; calories en plus ou en moins du plan */
