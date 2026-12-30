@@ -1,6 +1,6 @@
 /* Bonne Mine : dates, données gardées sur le téléphone, calculs, création des semaines, courses. */
 'use strict';
-const VERSION = '1.3';
+const VERSION = '1.4';
 const CLE = 'bonne-mine';
 const URLP = new URLSearchParams(location.search);
 const DEMO = URLP.has('demo');
@@ -26,13 +26,13 @@ const joursMois = s => { const d = dt(s); return new Date(d.getFullYear(), d.get
 /* ---------- Données ---------- */
 const NEUF = () => ({ v: 1, pret: false, prenom: '', taille: 0, age: 0, objectif: 0, kcal: 1600, ajust: 0, budget: 450, nb: 2, grand: 1, partage: [1, 1, 1, 1, 1], debut: '2027-01-04',
   gouts: ['thon', 'yaourt', 'crudites', 'epingle'], jamais: ['banane'], ban: {}, aime: {}, libreJ: 5, libreEuro: 12, placardEuro: 5, pesees: [], recomp: {}, periodes: [], plan: {}, fait: {}, coche: {}, deja: {}, prix: {},
-  tickets: [], quest: {}, idees: [], rituels: ['marche', 'ordre', 'dodo'], ritFait: {}, matin: ['', '', ''], matinFait: {}, victoires: [], seances: [], perso: [], ecarts: [], leger: {}, jourC: 3, emporte: [0, 1], charge: [5, 6], maj: VERSION });
+  tickets: [], quest: {}, idees: [], rituels: ['marche', 'ordre', 'dodo'], ritFait: {}, matin: ['', '', ''], matinFait: {}, victoires: [], seances: [], perso: [], ecarts: [], leger: {}, jourC: 3, emporte: [0, 1], charge: [5, 6], regime: 1, maj: VERSION });
 let S = NEUF();
 /* Passage à une nouvelle version : rien n'est perdu, seuls les menus à venir se refont. Rend vrai si c'est à faire. */
 let aRefaire = false;
 /* Les semaines ont changé de premier jour : les envies et « j'en ai déjà » passent dans la semaine qui contient l'ancienne date */
 const recaler = () => { for (const k of ['quest', 'deja', 'coche']) { const n = {}; for (const l in S[k]) { const m = lundi(l); n[m] = { ...(n[m] || {}), ...S[k][l] }; } S[k] = n; } const c = lundi(auj()); for (const l in S.coche) if (l > c) delete S.coche[l]; S.libres = {}; };
-const reprendre = x => { const v = x.maj, sem = x.jourC === undefined; S = Object.assign(NEUF(), x); if (!v) { if (!S.jamais.includes('banane')) S.jamais.push('banane'); aRefaire = true; } if (sem) { recaler(); aRefaire = true; } S.maj = VERSION; S.ecarts.forEach(versListe); relierPerso(); for (const d in S.plan) S.plan[d] = S.plan[d].map((y, i) => y === 'L' || y === 'X' || y === 'R' || REC[y] ? y : { m: 'm3', c: 'c1', n: 'n3', s: 's1' }[TYPE[i]]); };
+const reprendre = x => { const v = x.maj, sem = x.jourC === undefined; if (!x.regime) aRefaire = true; /* 1.4 : fibres et anti-inflammatoire, les menus à venir se refont */ S = Object.assign(NEUF(), x); if (!v) { if (!S.jamais.includes('banane')) S.jamais.push('banane'); aRefaire = true; } if (sem) { recaler(); aRefaire = true; } S.maj = VERSION; S.ecarts.forEach(versListe); relierPerso(); for (const d in S.plan) S.plan[d] = S.plan[d].map((y, i) => y === 'L' || y === 'X' || y === 'R' || REC[y] ? y : { m: 'm4', c: 'c1', n: 'n3', s: 's1' }[TYPE[i]]); };
 const charger = () => { if (DEMO) return; try { const t = localStorage.getItem(CLE); if (t) reprendre(JSON.parse(t)); } catch (e) { /* données illisibles : on repart à neuf sans rien effacer */ } relierPerso(); };
 let cacheC = {};
 const garder = () => { cacheC = {}; if (DEMO) return; try { localStorage.setItem(CLE, JSON.stringify(S)); } catch (e) { /* mémoire pleine */ } };
@@ -105,13 +105,28 @@ const repas = (d, s) => {
   return REC[x] ? { r: REC[x] } : null;
 };
 const nomRepas = m => !m ? '' : m.r ? m.r.nom : m.e === 'libre' ? 'Repas libre' : 'Repas dehors';
+/* ---------- Le régime : riche en fibres et anti-inflammatoire ---------- */
+/* 25 g de fibres par jour au moins (EFSA). Un repas libre ou dehors n'est pas connu : les autres repas apportent alors 20 g à eux seuls (12 g si 2 repas manquent) */
+const FIBRES = 25, socle = n => n === 0 ? FIBRES : n === 1 ? 20 : 12;
+/* Fibres du jour et repas inconnus, sans le repas s si on le donne */
+const fibresHors = (d, s) => { let f = 0, n = 0; for (let k = 0; k < 5; k++) { if (k === s) continue; const m = repas(d, k); if (m && m.r) f += m.r.f * part(); else n++; } return { f, n }; };
+const plancher = d => socle(fibresHors(d).n);
+/* La semaine en chiffres : fibres par jour en moyenne et au plus bas (jours complets), repas avec poisson gras, légumineuses, viande rouge, charcuterie */
+const bilanRegime = lun => {
+  const J = [...Array(7)].map((_, i) => addJ(lun, i)).filter(d => S.plan[d]), F = J.filter(d => !fibresHors(d).n).map(d => fibresJour(d)[1]), o = { n: J.length, moy: F.length ? F.reduce((t, x) => t + x, 0) / F.length : 0, min: F.length ? Math.min(...F) : 0 };
+  for (const t of ['gras', 'legumi', 'boeuf', 'rare', 'noix']) o[t] = J.reduce((x, d) => x + [0, 1, 2, 3, 4].filter(s => { const m = repas(d, s); return m && m.r && m.r.tags.includes(t); }).length, 0);
+  return o;
+};
+/* Un jour sous son plancher après un plat choisi à la main : ce qui le complète */
+const aideFibres = d => { if (!S.plan[d]) return null; const but = plancher(d), f = fibresJour(d)[1], m = but - f; return m <= .05 ? null : { f, but, t: m <= 3 ? '1 cuillère à soupe de graines de lin dans un yaourt' : m <= 4 ? '1 poire' : m <= 7 ? '1 poire et 1 cuillère à soupe de graines de lin' : 'une portion de lentilles ou de pois chiches' }; };
+
 /* Un jour allégé après un écart. S.leger[d] = { k: calories à retirer, e: l'écart }. Seuls ses féculents baissent (35 % au plus, ou ½ tranche de pain) :
    protéines, légumes et courses ne bougent pas. Rend { k: vraiment retiré, x: { repas: { aliment: part gardée } } } */
 const coupe = (d, but) => {
-  const f = part(), vrac = [], pain = [], x = {}; let N = 0, reste = but;
-  for (let s = 0; s < 5; s++) { const m = repas(d, s); if (!m || !m.r) continue; for (const a in m.r.i) { if (!ING[a][7]) continue; const g = m.r.i[a] * f, k = g * ING[a][2] / 100; if (!ING[a][4]) { N += k; vrac.push([s, a, k]); } else if (a === 'pain' && g >= 80) pain.push([s, a, g]); } }
-  const r = N ? Math.min(.35, but / N) : 0; vrac.forEach(([s, a, k]) => { (x[s] ??= {})[a] = 1 - r; reste -= k * r; });
-  pain.forEach(([s, a, g]) => { if (reste < 50) return; (x[s] ??= {})[a] = 1 - 21 / g; reste -= 21 * ING[a][2] / 100; });
+  const f = part(), vrac = [], pain = [], x = {}, fib = a => (GF[a] || [0, 0])[1] / 100; let N = 0, reste = but, perte = 0, marge = Math.max(0, fibresHors(d).f - plancher(d)); /* les fibres du jour restent au-dessus du plancher */
+  for (let s = 0; s < 5; s++) { const m = repas(d, s); if (!m || !m.r) continue; for (const a in m.r.i) { if (!ING[a][7]) continue; const g = m.r.i[a] * f, k = g * ING[a][2] / 100; if (!ING[a][4]) { N += k; perte += g * fib(a); vrac.push([s, a, k]); } else if (a === 'pain' && g >= 80) pain.push([s, a, g]); } }
+  const r = N ? Math.min(.35, but / N, perte ? marge / perte : 1) : 0; marge -= perte * r; vrac.forEach(([s, a, k]) => { (x[s] ??= {})[a] = 1 - r; reste -= k * r; });
+  pain.forEach(([s, a, g]) => { if (reste < 50 || marge < 21 * fib(a)) return; marge -= 21 * fib(a); (x[s] ??= {})[a] = 1 - 21 / g; reste -= 21 * ING[a][2] / 100; });
   return { k: but - reste, x };
 };
 const legerDe = d => { const l = S.leger[d]; return l && S.plan[d] ? coupe(d, l.k) : null; };
@@ -193,7 +208,8 @@ const ticketsMois = m => S.tickets.filter(t => t.d.slice(0, 7) === m).reduce((x,
 /* ---------- Choix possibles ---------- */
 const interdits = lun => { const q = S.quest[lun] || {}; const l = [...S.jamais, ...(q.non || [])]; const a = new Set(); l.forEach(c => { const r = REFUS.find(x => x[0] === c); if (r) r[2].split(' ').forEach(y => a.add(y)); }); return a; };
 const possible = (r, non) => !S.ban[r.id] && !Object.keys(r.i).some(a => non.has(a));
-const liste = (t, lun) => { const non = interdits(lun); return Object.values(REC).filter(r => r.t === t && possible(r, non)); };
+/* Les plats à la charcuterie ne reviennent que si tout le reste est refusé */
+const liste = (t, lun) => { const non = interdits(lun), l = Object.values(REC).filter(r => r.t === t && possible(r, non)), b = l.filter(r => !r.tags.includes('rare')); return b.length ? b : l; };
 const semainesDepuis = (lun) => { const u = {}; [-3, -2, -1, 1].forEach(k => { for (let i = 0; i < 7; i++) { const j = S.plan[addJ(lun, k * 7 + i)]; if (j) j.forEach(x => { if (REC[x]) u[x] = Math.min(u[x] || 9, Math.abs(k)); }); } }); return u; };
 
 /* ---------- Création d'une semaine ---------- */
@@ -228,18 +244,19 @@ const generer = (lun, graine) => {
   const cible = (cibleSem(lun) * 0.9 - reserve()) * ok.filter(Boolean).length / 7; const but = kcalJour(), f = part();
   let serre = 3.5, dernier = 0; const co = {}; const coefs = (a, i, s) => co[a + i + s] ??= coef(a, J[i], s);
   /* gènes : 4 matins, 3 dix heures, 3 goûters, 7 midis, 7 soirs */
-  const tirage = k => k < 4 ? tire(L.m) : k < 7 ? tire(dix) : k < 10 ? tire(L.c) : k < 17 ? tire(midis[k - 10]) : tire(soirs[k - 17]);
+  const choix = k => k < 4 ? L.m : k < 7 ? dix : k < 10 ? L.c : k < 17 ? midis[k - 10] : soirs[k - 17], tirage = k => tire(choix(k)), peut = t => [...L.m, ...L.n, ...L.s].some(r => r.tags.includes(t));
+  const omega = peut('gras'), legumes = peut('legumi'), graines = L.c.some(r => r.tags.includes('noix'));
   const batir = g => J.map((d, i) => !ok[i] ? null : [g[PM[i]], g[4 + PC[i]], dehors(d, 2) ? 'X' : reste[i] && soirOk[i - 1] && lib !== i - 1 && ok[i - 1] && g[17 + i - 1].b ? 'R' : g[10 + i], g[7 + PC[i]], !soirOk[i] ? 'X' : lib === i ? 'L' : g[17 + i]]);
   const note = g => {
-    const P = batir(g); const b = {}, n = {}; let s = 0, lait = 0; const sem = [];
+    const P = batir(g); const b = {}, n = {}; let s = 0, lait = 0, noix = 0, blanc = 0, actifs = 0, leg = 0; const sem = [];
     P.forEach((j, i) => {
-      if (!j) return; let k = 0, p = 0, fib = 0, manque = 0; if (j[0].lait) lait++;
+      if (!j) return; let k = 0, p = 0, fib = 0, manque = 0, trous = 0, gr = 0; actifs++; if (j[0].lait) lait++;
       j.forEach((r, m) => {
         if (r === 'R') r = P[i - 1][4]; else { if (r.id && (m === 2 || m === 4)) sem.push(r); if (r.tient < i + 1) s += 11; /* la salade d'abord, les carottes et le chou en fin de semaine */ }
-        if (!r.id) { manque += m === 4 ? .31 : .28; return; } k += r.k * f; p += r.p * f; fib += r.f * f; n[r.id] = (n[r.id] || 0) + 1;
+        if (!r.id) { manque += m === 4 ? .31 : .28; trous++; return; } if (r.tags.includes('noix')) gr = 1; if (r.tags.includes('blanc')) blanc++; if (r.tags.includes('legumi')) leg++; k += r.k * f; p += r.p * f; fib += r.f * f; n[r.id] = (n[r.id] || 0) + 1;
         for (const a in r.i) b[a] = (b[a] || 0) + r.i[a] * coefs(a, i, m);
       });
-      const vise = but * (1 - manque), e = Math.abs(k - vise) / but; if (e > .035) s += (e - .035) * 170; const pv = 110 * (1 - manque); if (p < pv) s += (pv - p) * .7 + Math.max(0, pv - 10 - p) * .7; const fv = 27 * (1 - manque); if (fib < fv) s += (fv - fib) * 2.2;
+      const vise = but * (1 - manque), e = Math.abs(k - vise) / but; if (e > .035) s += (e - .035) * 170; const pv = 110 * (1 - manque); if (p < pv) s += (pv - p) * .7 + Math.max(0, pv - 10 - p) * .7; const fv = socle(trous); if (fib < fv + 2) s += (fv + 2 - fib) * 3; if (fib < fv) s += 30 + (fv - fib) * 22; if (fib > 33) s += (fib - 33) * 3; noix += gr; /* 25 g au moins, sans grand écart d'un jour à l'autre */
       if (i && P[i - 1] && j[4].id && P[i - 1][4].id && j[4].main === P[i - 1][4].main) s += j[4].id === P[i - 1][4].id ? 150 : 5; if (j[2].id && j[4].id && j[2].main === j[4].main) s += 3; if (j[1].id === j[3].id) s += 40;
     });
     if (lait > 2) s += (lait - 2) * 30; /* 2 matins sucrés au plus, les autres sont salés */
@@ -252,9 +269,11 @@ const generer = (lun, graine) => {
     const ids = sem.map(r => r.id); s += (ids.length - new Set(ids).size) * 110;
     const uniq = new Set(g.slice(0, 4).map(r => r.id)); s += (4 - uniq.size) * 30; const cs = new Set(g.slice(4, 10).map(r => r.id)); s += (6 - cs.size) * 50; for (const id in n) if (n[id] > 2) s += (n[id] - 2) * 9;
     const nb = t => sem.filter(r => r.tags.includes(t)).length;
-    if (!non.has('thon') && nb('poisson') < 2) s += (2 - nb('poisson')) * 9; if (nb('vege') < 1) s += 7; if (nb('boeuf') > 2) s += (nb('boeuf') - 2) * 9; if (nb('poulet') > 5) s += (nb('poulet') - 5) * 5; if (nb('plaisir') < 1) s += 6;
+    if (!non.has('thon') && nb('poisson') < 2) s += (2 - nb('poisson')) * 9; if (nb('vege') < 1) s += 7; if (nb('boeuf') > 1) s += (nb('boeuf') - 1) * 20; if (nb('poulet') > 5) s += (nb('poulet') - 5) * 5; if (nb('plaisir') < 1) s += 6;
     for (const id in n) { const r = REC[id], w = r.t === 's' || r.t === 'n' ? 1 : .35; if (vu[id]) s += [0, 20, 9, 3][vu[id]] * w; if (S.aime[id]) s -= 3 * w; }
     const tous = Object.keys(n).map(x => REC[x]);
+    /* Anti-inflammatoire : poisson gras 2 fois, légumineuses 4 fois, amandes ou graines presque chaque jour, peu de féculents blancs */
+    const pt = actifs / 7, fois = t => tous.filter(r => r.tags.includes(t)).length; if (omega) s += Math.max(0, Math.ceil(2 * pt) - fois('gras')) * 32 + Math.max(0, Math.round(pt) - nb('gras')) * 24 + Math.max(0, P.filter(j => j && j[0].id && j[0].tags.includes('gras')).length - 1) * 12; /* 1 vrai repas au moins, 1 matin au plus */ if (legumes) s += Math.max(0, Math.round(4 * pt) - fois('legumi')) * 9; if (graines) s += Math.max(0, 5 * pt - noix) * 4; s += Math.max(0, blanc - 6 * pt) * 3 + Math.max(0, leg - 6 * pt) * 5;
     envies.forEach(t => { const x = tous.filter(r => r.tags.includes(t)).length; s -= (x ? 16 : 0) + Math.min(2, Math.max(0, x - 1)) * 3; });
     S.gouts.forEach(t => { s -= Math.min(4, tous.filter(r => r.tags.includes(t)).length) * 1.1; });
     if (force) s -= n[force.id] ? 60 : 0;
@@ -283,6 +302,9 @@ const generer = (lun, graine) => {
     for (let x = 0; x < N2; x++) { const T = chaud * (1 - x / N2) + .03; const h = g.slice(); const k = Math.floor(rnd() * 24); h[k] = tirage(k); if (rnd() < .3) { const q = Math.floor(rnd() * 24); h[q] = tirage(q); } const v = note2(h); if (v < cur || rnd() < Math.exp((cur - v) / T)) { g = h; cur = v; } if (cur < topS) { topS = cur; top = g.slice(); } }
     note(top); if (dernier <= cible * 1.02) break; serre = 14;
   }
+  /* Dernière vérification : aucun jour sous son plancher de fibres. On change le plat qui dérange le moins, autant de fois qu'il faut */
+  const creux = h => batir(h).reduce((t, j, i, P) => { if (!j) return t; let x = 0, n = 0; j.forEach(r => { if (r === 'R') r = P[i - 1][4]; if (r.id) x += r.f * f; else n++; }); return t + Math.max(0, socle(n) - x); }, 0);
+  for (let tour = 0; tour < 8; tour++) { const c = creux(top); if (c < .001) break; let b = null; for (let k = 0; k < 24; k++) for (const r of choix(k)) { if (r === top[k]) continue; const h = top.slice(); h[k] = r; const e = creux(h); if (e >= c - .05) continue; const v = note2(h) + e * 60; if (!b || v < b.v) b = { v, h }; } if (!b) break; top = b.h; }
   const a = auj(); batir(top).forEach((j, i) => { const d = J[i]; if (S.plan[d] && (d < a || (d === a && (S.fait[d] || []).some(Boolean)))) return; if (!j) delete S.plan[d]; else S.plan[d] = j.map(r => r.id || r); });
   /* Un jour déjà vécu a gardé son souper : le reste du lendemain doit lui correspondre */
   J.forEach(d => { const j = S.plan[d], h = S.plan[addJ(d, -1)]; if (j && d >= a && j[2] === 'R' && !(h && REC[h[4]] && REC[h[4]].b)) j[2] = remplir(d, 2); });
@@ -299,7 +321,9 @@ const autresPlats = (d, s, page) => {
   const emp = emporter(d), vite = s === 4 ? (charge(d) || jsem(d) === S.jourC) && 25 : s === 2 && (charge(d) || emporter(addJ(d, -1))) && 15;
   const l = liste(TYPE[s], lun).filter(r => (!ref || r.id !== ref.id) && (s === 0 || !pris.has(r.id)) && (s !== 4 || boite(r) === emp));
   const v = r => Math.abs(r.k - k0) / 14 + Math.max(0, prixPart(r) - c0) * 5 + (vu[r.id] ? [0, 5, 3, 1][vu[r.id]] : 0) - (S.aime[r.id] ? 3 : 0) - Math.min(3, env.filter(t => r.tags.includes(t)).length) + (ref && r.main === ref.main && s > 1 ? 2.5 : 0) + (pris.has(r.id) ? 3 : 0) + (s === 1 && !r.tags.includes('bureau') ? 2 : 0) + (vite && r.min > vite ? 4 : 0) + (vite === 15 && !r.tags.includes('bureau') ? 3 : 0) + (r.tient < ecart(lun, d) + 1 ? 2 : 0);
-  l.sort((x, y) => v(x) - v(y)); const n = Math.max(1, Math.ceil(l.length / 3)); const p = (page || 0) % n; return l.slice(p * 3, p * 3 + 3);
+  /* D'abord les plats qui gardent la journée (et le midi du lendemain, si c'est un reste) au-dessus de son plancher de fibres */
+  const dem = addJ(d, 1), suite = s === 4 && S.plan[dem] && S.plan[dem][2] === 'R', h1 = fibresHors(d, s), h2 = suite && fibresHors(dem, 2), trou = r => Math.max(0, socle(h1.n) - h1.f - r.f * part()) + (suite && r.b ? Math.max(0, socle(h2.n) - h2.f - r.f * part()) : 0);
+  const bons = l.filter(r => trou(r) < .001), L = bons.length >= 3 ? bons : l; L.sort((x, y) => v(x) + trou(x) * 6 - v(y) - trou(y) * 6); const n = Math.max(1, Math.ceil(L.length / 3)); const p = (page || 0) % n; return L.slice(p * 3, p * 3 + 3);
 };
 const remplir = (d, s) => { const l = autresPlats(d, s, 0); return l.length ? l[0].id : liste(TYPE[s], lundi(d))[0]?.id; };
 const poser = (d, s, id) => {
