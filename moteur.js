@@ -1,6 +1,6 @@
 /* Bonne Mine : dates, données gardées sur le téléphone, calculs, création des semaines, courses. */
 'use strict';
-const VERSION = '1.4';
+const VERSION = '1.5';
 const CLE = 'bonne-mine';
 const URLP = new URLSearchParams(location.search);
 const DEMO = URLP.has('demo');
@@ -26,7 +26,7 @@ const joursMois = s => { const d = dt(s); return new Date(d.getFullYear(), d.get
 /* ---------- Données ---------- */
 const NEUF = () => ({ v: 1, pret: false, prenom: '', taille: 0, age: 0, objectif: 0, kcal: 1600, ajust: 0, budget: 450, nb: 2, grand: 1, partage: [1, 1, 1, 1, 1], debut: '2027-01-04',
   gouts: ['thon', 'yaourt', 'crudites', 'epingle'], jamais: ['banane'], ban: {}, aime: {}, libreJ: 5, libreEuro: 12, placardEuro: 5, pesees: [], recomp: {}, periodes: [], plan: {}, fait: {}, coche: {}, deja: {}, prix: {},
-  tickets: [], quest: {}, idees: [], rituels: ['marche', 'ordre', 'dodo'], ritFait: {}, matin: ['', '', ''], matinFait: {}, victoires: [], seances: [], perso: [], ecarts: [], leger: {}, jourC: 3, emporte: [0, 1], charge: [5, 6], regime: 1, maj: VERSION });
+  tickets: [], quest: {}, idees: [], rituels: ['marche', 'ordre', 'dodo'], ritFait: {}, matin: ['', '', ''], matinFait: {}, victoires: [], seances: [], perso: [], ecarts: [], leger: {}, jourC: 3, emporte: [0, 1], charge: [5, 6], regime: 1, tenu: {}, jalons: [], maj: VERSION });
 let S = NEUF();
 /* Passage à une nouvelle version : rien n'est perdu, seuls les menus à venir se refont. Rend vrai si c'est à faire. */
 let aRefaire = false;
@@ -56,6 +56,21 @@ const paliers = () => {
 const prochain = () => paliers().find(x => x.kg < poids());
 /* Perte moyenne par semaine sur les 4 dernières semaines (null si trop peu de pesées) */
 const rythme = () => { const p = poidsTries(); if (p.length < 2) return null; const f = p[p.length - 1]; const a = p.find(q => ecart(q.d, f.d) <= 28); const j = ecart(a.d, f.d); return j < 7 ? null : (a.kg - f.kg) / j * 7; };
+
+/* ---------- Calendrier : jours de régime cochés, objectifs datés ---------- */
+const repasFaits = d => (S.fait[d] || []).filter(Boolean).length;
+/* Un jour compte s'il est coché, ou si 4 repas au moins le sont ; décoché à la main, il ne compte plus */
+const regimeFait = d => S.tenu[d] === undefined ? repasFaits(d) >= 4 : !!S.tenu[d];
+const joursFaits = (du, au) => [...new Set([...Object.keys(S.tenu), ...Object.keys(S.fait)])].filter(d => d >= du && d <= au && regimeFait(d)).length;
+/* Jours d'affilée jusqu'à aujourd'hui ; aujourd'hui pas encore coché ne casse rien */
+const serie = () => { let d = auj(), n = 0; if (!regimeFait(d)) d = addJ(d, -1); while (n < 999 && regimeFait(d)) { n++; d = addJ(d, -1); } return n; };
+const objTries = () => [...S.jalons].sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : 0);
+/* Les kilos d'un objectif se comptent depuis la 1re pesée, comme « Déjà perdu » dans Suivi */
+const r1 = x => Math.round(x * 10) / 10, poidsAu = d => { const p = poidsTries().filter(x => x.d <= d).pop(); return p ? p.kg : 0; };
+const poidsMin = () => Math.ceil(20 * (S.taille / 100) ** 2);
+const etatObj = o => { const j = ecart(auj(), o.d); if (!o.kg) return { j }; const c = r1(depart() - o.kg), q = poidsTries().find(x => x.kg <= c); return { j, c, le: q ? q.d : null, r: Math.max(0, r1(poids() - c)), part: (depart() - poids()) / o.kg }; };
+/* Le rythme que demande un objectif ; doux et vif = ce que donnent 0,5 et 1 kg par semaine d'ici là */
+const rythmeObj = (kg, d) => { const c = r1(depart() - kg), r = r1(poids() - c), j = d ? ecart(auj(), d) : 0, deja = Math.max(0, depart() - poids()), w = j / 7; return { c, r, j, s: j > 0 && r > 0 ? r / w : 0, doux: Math.max(1, Math.round(deja + w * .5)), vif: Math.max(1, Math.round(deja + w)) }; };
 
 /* ---------- Calendrier : périodes ---------- */
 const periodes = d => S.periodes.filter(p => p.du <= d && d <= p.au);
@@ -386,8 +401,8 @@ const prevuJour = d => S.plan[d] ? [0, 1, 2, 3, 4].reduce((t, s) => t + kcalPrev
 /* La journée : ce qui était prévu (p) et ce qui a été mangé (k). Un repas pas noté compte comme prévu. note = quelque chose a été noté ; sans = pas de menu ce jour-là */
 const jourKcal = d => {
   const E = ecartsDu(d), plus = E.filter(e => e.m === 'plus').reduce((t, e) => t + (e.k || 0), 0), f = S.fait[d] || []; if (!S.plan[d]) return { p: kcalJour(), k: E.reduce((t, e) => t + (e.k || 0), 0), note: !!E.length, sans: true, rien: 0 };
-  let k = plus, rien = 0; for (let s = 0; s < 5; s++) { const e = remplace(d, s); k += e ? (e.m === 'saute' ? 0 : e.k || 0) : kcalPrevu(d, s); if (!e && !f[s]) rien++; }
-  return { p: prevuJour(d), k, note: !!E.length || f.some(Boolean), sans: false, rien };
+  let k = plus, rien = 0; for (let s = 0; s < 5; s++) { const e = remplace(d, s); k += e ? (e.m === 'saute' ? 0 : e.k || 0) : kcalPrevu(d, s); if (!e && !f[s] && S.tenu[d] !== 1) rien++; }
+  return { p: prevuJour(d), k, note: !!E.length || f.some(Boolean) || S.tenu[d] === 1, sans: false, rien };
 };
 
 /* ---------- S'adapter après un écart ---------- */
@@ -429,7 +444,7 @@ const dansLePlan = e => { const m = e.m === 'place' && repas(e.d, e.s); return !
 /* Bilan entre 2 dates : repas suivis, remplacés, sautés, pas notés ; calories en plus ou en moins du plan */
 const bilanJournal = (du, au) => {
   const b = { prevus: 0, suivis: 0, place: 0, saute: 0, rien: 0, plus: 0, diff: 0, rate: [0, 0, 0, 0, 0], jours: new Set(), ec: S.ecarts.filter(e => e.d >= du && e.d <= au) }; const a = auj();
-  joursPlan().filter(d => d >= du && d <= au && d <= a).forEach(d => { for (let s = 0; s < 5; s++) { const e = remplace(d, s), f = (S.fait[d] || [])[s]; if (d === a && !e && !f) continue; b.prevus++; if (e ? dansLePlan(e) : f) b.suivis++; else { b[e ? e.m : 'rien']++; b.rate[s]++; } if (e || f) b.jours.add(d); } });
+  joursPlan().filter(d => d >= du && d <= au && d <= a).forEach(d => { for (let s = 0; s < 5; s++) { const e = remplace(d, s), f = (S.fait[d] || [])[s] || S.tenu[d] === 1; if (d === a && !e && !f) continue; b.prevus++; if (e ? dansLePlan(e) : f) b.suivis++; else { b[e ? e.m : 'rien']++; b.rate[s]++; } if (e || f) b.jours.add(d); } });
   b.ec.forEach(e => { b.jours.add(e.d); if (dansLePlan(e)) return; if (e.m === 'plus') b.plus++; b.diff += (e.m === 'saute' ? 0 : e.k || 0) - (e.m === 'plus' ? 0 : kcalPrevu(e.d, e.s)); });
   return b;
 };
